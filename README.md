@@ -30,21 +30,22 @@ Expected running cost: **$0/month**. A vote costs about 5 row writes, so the fre
 
 ## The noun list
 
-`public/nouns.json` holds 20,100 nouns, from everyday to very obscure, most common first: `{"id", "w" (word), "c" (category)}`. It's built by `scripts/build_nouns.py`:
+`public/nouns.json` holds 20,102 nouns, from everyday to very obscure, most common first: `{"id", "w" (word), "c" (category)}`. It's built by `scripts/build_nouns.py`:
 
-1. Top 250,000 English words from [wordfreq](https://github.com/rspeer/wordfreq) (frequencies blended from web text, Reddit, Twitter, subtitles, news, Wikipedia). Data licence: CC BY-SA 4.0.
+1. Count words in Australian web text: the [Leipzig Corpora Collection](https://wortschatz.uni-leipzig.de/en/download/English) `eng-au_web_2020_1M` and `eng-au_web_2002_1M` corpora (1 million sentences each from `.au` websites, about 45 million words; the largest editions offered). Each is scaled to counts per million and the two are averaged. Every word seen at least once is a candidate, which is where the obscure nouns come from. Words seen mostly capitalised (names, brands, places) are dropped.
 2. Keep words that [WordNet 3.0](https://wordnet.princeton.edu/) uses mainly as common nouns, judged by SemCor sense counts. Fold plurals into singulars; drop verb forms ("making"), adjective-dominant words ("current"), function words (spaCy's English stop words) and first names (NLTK names corpus). WordNet licence: Princeton WordNet licence (permissive).
-3. Respell to Australian English (colour, centre, tyre, mum, jewellery, yoghurt...), merging both spellings' counts.
+3. Respell to Australian English (colour, centre, tyre, mum, jewellery, yoghurt...), merging both spellings' counts. The corpus already uses mostly Australian spellings; they're mapped to US forms only to look them up in WordNet.
 4. Add `data/au_nouns.txt`: ~150 hand-picked everyday Australian nouns (ute, servo, arvo, Tim Tam, sausage sizzle, Bunnings...) and move them up the list so they appear early.
 5. Remove slurs listed in `data/blocklist.txt`. Rude and grim words stay in on purpose.
 
-**Honest caveat:** wordfreq is global English, not Australia-only. The truly Australian corpus (Leipzig Corpora Collection `eng-au_web`, CC BY) wasn't reachable from the build machine. Swapping it in as the frequency source is a contained change to step 1.
+**Credit.** Word frequencies come from the Leipzig Corpora Collection, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): D. Goldhahn, T. Eckart & U. Quasthoff (2012), *Building Large Monolingual Dictionaries at the Leipzig Corpora Collection: From 100 to 200 Languages*, Proceedings of LREC 2012. Corpora: English, Australia, web text, 2020 and 2002 editions. Only derived word counts are used; no corpus text is redistributed.
 
 Rebuild (appends new words; existing ids never change once votes exist):
 
 ```sh
-pip install wordfreq nltk spacy
+pip install nltk spacy
 python3 -c "import nltk; nltk.download('wordnet'); nltk.download('names')"
+# First run downloads the two Leipzig archives (~450 MB) to ~/.cache/leipzig
 python3 scripts/build_nouns.py            # append-only
 python3 scripts/build_nouns.py --rebuild  # renumber from scratch: only before launch!
 ```
