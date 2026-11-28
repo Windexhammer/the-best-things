@@ -5,6 +5,5 @@ compatibility_date = "2026-11-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "the-best-things"
-# Replace with the id printed by `npx wrangler d1 create the-best-things`.
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "25f2e8f1-b248-4568-a519-f808305d35f3"
 migrations_dir = "migrations"
