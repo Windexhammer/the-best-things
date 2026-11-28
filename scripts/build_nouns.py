@@ -11,7 +11,7 @@ Pipeline
    frequencies of both spellings.
 4. Add a hand-curated list of everyday Australian nouns (data/au_nouns.txt)
    that global frequency lists under-weight.
-5. Drop anything on data/blocklist.txt (slurs, sexual terms, atrocities).
+5. Drop slurs listed in data/blocklist.txt (rude and grim words stay).
 
 Output: public/nouns.json -> [{"id": 0, "w": "dog", "c": "animal"}, ...]
 sorted most common first. Ids are permanent once votes exist: by default the
@@ -54,7 +54,37 @@ AU_SPELLING = {
     "jeweler": "jeweller", "counselor": "counsellor", "tumor": "tumour",
     "mustache": "moustache", "favorite": "favourite", "omelet": "omelette", "cozy": "cosy",
 }
+AU_SPELLING.update({"pajama": "pyjama", "laborer": "labourer", "scepter": "sceptre",
+                    "caliber": "calibre", "luster": "lustre", "saber": "sabre",
+                    "specter": "spectre", "maneuver": "manoeuvre", "pediatrics": "paediatrics",
+                    "leukemia": "leukaemia", "anemia": "anaemia", "edema": "oedema",
+                    "fetus": "foetus", "esophagus": "oesophagus", "estrogen": "oestrogen",
+                    "archeology": "archaeology", "encyclopedia": "encyclopaedia",
+                    "glamor": "glamour", "savior": "saviour", "rancor": "rancour",
+                    "clamor": "clamour", "valor": "valour", "fervor": "fervour",
+                    "splendor": "splendour", "candor": "candour", "tumor": "tumour",
+                    "woolen": "woollen", "marvel": "marvel", "plowman": "ploughman"})
+
+
+def au_spell(word):
+    if word in AU_SPELLING:
+        return AU_SPELLING[word]
+    for us, au in (("ization", "isation"), ("izer", "iser")):
+        if word.endswith(us):
+            return word[: -len(us)] + au
+    return word
+
+
 AU_TO_US = {v: k for k, v in AU_SPELLING.items()}
+
+
+def us_spell(word):
+    if word in AU_TO_US:
+        return AU_TO_US[word]
+    for au, us in (("isation", "ization"), ("iser", "izer")):
+        if word.endswith(au) and wn.synsets(word[: -len(au)] + us):
+            return word[: -len(au)] + us
+    return word
 
 EXTRA_STOP = set("""
 thing things way lot bit kind sort type part side end number case point fact
@@ -162,8 +192,8 @@ def to_lemma(w):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--size", type=int, default=5000, help="nouns from the frequency list")
-    ap.add_argument("--pool", type=int, default=60000, help="top-N words to scan")
+    ap.add_argument("--size", type=int, default=20000, help="nouns from the frequency list")
+    ap.add_argument("--pool", type=int, default=250000, help="top-N words to scan")
     ap.add_argument("--rebuild", action="store_true", help="renumber from scratch")
     args = ap.parse_args()
 
@@ -180,14 +210,14 @@ def main():
         lemma = to_lemma(w)
         if not lemma or not re.fullmatch(r"[a-z]+", lemma):
             continue
-        lemma = AU_SPELLING.get(lemma, lemma)
+        lemma = au_spell(lemma)
         freq[lemma] += word_frequency(w, "en")
 
     kept = {}
     for lemma, f in freq.items():
         if lemma in STOP or lemma in blocked:
             continue
-        probe = AU_TO_US.get(lemma, lemma)  # WordNet uses US spellings
+        probe = us_spell(lemma)  # WordNet uses US spellings
         if is_proper(probe) or not mostly_noun(probe, first_names):
             continue
         kept[lemma] = (f, noun_category(probe))

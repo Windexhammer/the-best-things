@@ -30,13 +30,13 @@ Expected running cost: **$0/month**. A vote costs about 5 row writes, so the fre
 
 ## The noun list
 
-`public/nouns.json` holds 5,145 nouns, most common first: `{"id", "w" (word), "c" (category)}`. It's built by `scripts/build_nouns.py`:
+`public/nouns.json` holds 20,100 nouns, from everyday to very obscure, most common first: `{"id", "w" (word), "c" (category)}`. It's built by `scripts/build_nouns.py`:
 
-1. Top 60,000 English words from [wordfreq](https://github.com/rspeer/wordfreq) (frequencies blended from web text, Reddit, Twitter, subtitles, news, Wikipedia). Data licence: CC BY-SA 4.0.
+1. Top 250,000 English words from [wordfreq](https://github.com/rspeer/wordfreq) (frequencies blended from web text, Reddit, Twitter, subtitles, news, Wikipedia). Data licence: CC BY-SA 4.0.
 2. Keep words that [WordNet 3.0](https://wordnet.princeton.edu/) uses mainly as common nouns, judged by SemCor sense counts. Fold plurals into singulars; drop verb forms ("making"), adjective-dominant words ("current"), function words (spaCy's English stop words) and first names (NLTK names corpus). WordNet licence: Princeton WordNet licence (permissive).
 3. Respell to Australian English (colour, centre, tyre, mum, jewellery, yoghurt...), merging both spellings' counts.
 4. Add `data/au_nouns.txt`: ~150 hand-picked everyday Australian nouns (ute, servo, arvo, Tim Tam, sausage sizzle, Bunnings...) and move them up the list so they appear early.
-5. Remove everything in `data/blocklist.txt` (slurs, sexual terms, atrocities).
+5. Remove slurs listed in `data/blocklist.txt`. Rude and grim words stay in on purpose.
 
 **Honest caveat:** wordfreq is global English, not Australia-only. The truly Australian corpus (Leipzig Corpora Collection `eng-au_web`, CC BY) wasn't reachable from the build machine. Swapping it in as the frequency source is a contained change to step 1.
 
