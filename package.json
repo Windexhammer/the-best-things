@@ -1,0 +1,13 @@
+{
+  "name": "the-best-things",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler d1 migrations apply the-best-things --local && wrangler pages dev",
+    "db:init": "wrangler d1 migrations apply the-best-things --remote",
+    "deploy": "wrangler pages deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

@@ -1,0 +1,10 @@
+name = "the-best-things"
+pages_build_output_dir = "public"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "the-best-things"
+# Replace with the id printed by `npx wrangler d1 create the-best-things`.
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"

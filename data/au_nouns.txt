@@ -1,0 +1,156 @@
+# Everyday Australian nouns that global frequency lists under-weight.
+# One per line, written as they should be displayed (capitals kept).
+# Always included in the noun list.
+ute
+servo
+arvo
+thongs
+barbie
+footy
+esky
+doona
+sunnies
+brekkie
+avo
+tradie
+Maccas
+Vegemite
+lamington
+pavlova
+kangaroo
+koala
+wombat
+platypus
+echidna
+kookaburra
+cockatoo
+galah
+emu
+dingo
+quokka
+possum
+wallaby
+magpie
+budgie
+cassowary
+goanna
+crocodile
+huntsman
+redback
+bluebottle
+billabong
+outback
+bushwalk
+boardies
+rashie
+cossie
+togs
+bogan
+mate
+cuppa
+tinny
+stubby holder
+schooner
+middy
+goon
+bottle-o
+pokies
+parma
+snag
+sausage
+meat pie
+sausage roll
+sanga
+chook
+hot chips
+lollies
+bikkie
+Tim Tam
+Anzac biscuit
+damper
+billy
+swag
+Akubra
+uggs
+footpath
+verandah
+Hills Hoist
+shed
+bloke
+larrikin
+dunny
+rego
+mozzie
+blowie
+cicada
+wattle
+eucalyptus
+gum tree
+jacaranda
+banksia
+waratah
+bottlebrush
+macadamia
+barramundi
+yabby
+prawn
+Moreton Bay bug
+fairy bread
+hundreds and thousands
+Milo
+Weet-Bix
+Chiko Roll
+dim sim
+potato scallop
+kebab
+souvlaki
+pho
+laksa
+dumpling
+flat white
+long black
+cricket
+netball
+AFL
+NRL
+grand final
+Melbourne Cup
+Boxing Day
+Anzac Day
+Australia Day
+schoolies
+uni
+TAFE
+Centrelink
+Medicare
+footy tipping
+sausage sizzle
+Bunnings
+Woolies
+Coles
+Aldi
+Kmart
+op shop
+milk bar
+bottle shop
+trolley
+car park
+roundabout
+caravan
+campervan
+backyard pool
+bushfire
+heatwave
+sunscreen
+lifesaver
+Great Barrier Reef
+Uluru
+meat tray
+chicken salt
+Golden Gaytime
+Bundy
+VB
+Paddle Pop
+Shapes
+Caramello Koala
+Freddo

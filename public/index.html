@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Best Things</title>
+  <meta name="description" content="Which is better? Pick one, again and again, and find out the best things.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏆</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>The Best Things</h1>
+    <nav>
+      <button data-tab="vote" class="active">Vote</button>
+      <button data-tab="mine">My list</button>
+      <button data-tab="all">Everyone</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="vote" class="tab active">
+      <p class="prompt">Which is better?</p>
+      <div class="pair">
+        <button class="choice" id="left"></button>
+        <span class="or">or</span>
+        <button class="choice" id="right"></button>
+      </div>
+      <div class="under">
+        <button id="skip" class="link">Can't decide, skip</button>
+        <span id="count"></span>
+      </div>
+      <p class="hint">Tip: use the ← and → keys. Space skips.</p>
+    </section>
+
+    <section id="mine" class="tab">
+      <p class="sub">Your ranking, from your votes on this device. It's stored only in this browser.</p>
+      <input type="search" id="mine-search" placeholder="Search your list">
+      <ol id="mine-list" class="ranking"></ol>
+      <p id="mine-empty" class="empty">Vote on a few pairs and your list will appear here.</p>
+      <div class="actions">
+        <button id="export" class="link">Download my list</button>
+        <button id="reset" class="link danger">Reset my list</button>
+      </div>
+    </section>
+
+    <section id="all" class="tab">
+      <p class="sub" id="all-sub">The overall order from everyone's anonymous votes.</p>
+      <input type="search" id="all-search" placeholder="Search everything">
+      <ol id="all-list" class="ranking"></ol>
+      <p id="all-empty" class="empty">No votes yet. Be the first.</p>
+      <button id="all-more" class="link" hidden>Show more</button>
+    </section>
+  </main>
+
+  <footer>
+    Anonymous: no accounts, no cookies. Your votes also go into the shared ranking.
+    <a href="https://github.com/Windexhammer/the-best-things">Source and noun list</a>
+  </footer>
+  <script src="app.js" type="module"></script>
+</body>
+</html>
