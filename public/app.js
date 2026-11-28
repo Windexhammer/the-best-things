@@ -69,10 +69,19 @@ const rating = (id) => (state.r[id] ? state.r[id][0] : START);
 const games = (id) => (state.r[id] ? state.r[id][1] + state.r[id][2] : 0);
 
 // ---------- voting ----------
+// Opens Google's AI Mode (udm=50) with a question about the current pair.
+function explainUrl(a, b) {
+  const q =
+    `Explain what "${a}" and "${b}" mean when used as nouns in an Australian context. ` +
+    `Then give the pros and cons of each, to help me decide which is better: "${a}" or "${b}".`;
+  return "https://www.google.com/search?udm=50&q=" + encodeURIComponent(q);
+}
+
 function showPair() {
   pair = pickPair();
   $("left").textContent = byId.get(pair[0]).w;
   $("right").textContent = byId.get(pair[1]).w;
+  $("explain").href = explainUrl(byId.get(pair[0]).w, byId.get(pair[1]).w);
   $("count").textContent = state.votes ? `${state.votes} vote${state.votes === 1 ? "" : "s"}` : "";
 }
 
