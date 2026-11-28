@@ -3,6 +3,8 @@
 Which is better? A site that shows you two things at a time and asks you to pick one. Your picks build your own ranking (kept in your browser) and feed an anonymous, shared ranking of everything.
 
 - **Vote**: two nouns, tap the better one (← / → keys work, space skips).
+- **Prune**: under each pair, vote to prune a rubbish word. You stop seeing it straight away. It's removed for everyone once it has at least 5 prune votes and at least one prune vote per 3 times it's been voted on. One prune vote per IP per word.
+- **Daily**: the same 10 words for everyone each day (Sydney date; 6 common, 4 from the long tail). You rank them by binary insertion (about 20–25 picks) until the order is strict, then copy a shareable list. Everyone's daily ranking (average position, one submission per IP per day) can be browsed back through past days. Today's everyone-ranking unlocks once you finish.
 - **My list**: your personal order, stored only in this browser's localStorage. Download it as a TSV.
 - **Everyone**: the overall order from all votes, refreshed every few minutes.
 
@@ -61,7 +63,7 @@ npm install
 npx wrangler login
 npx wrangler d1 create the-best-things
 # copy the printed database_id into wrangler.toml
-npm run db:init                       # create tables in the real database
+npm run db:init                       # create/upgrade tables in the real database
 npx wrangler pages project create the-best-things --production-branch main
 npm run deploy                        # prints your https://the-best-things.pages.dev URL
 ```

@@ -9,8 +9,10 @@ const PAGE = 100;
 
 const $ = (id) => document.getElementById(id);
 
-let nouns = []; // [{id, w, c}] in frequency order
+let allNouns = []; // [{id, w, c}], tangible things first, then by frequency
+let nouns = []; // allNouns minus pruned words
 let byId = new Map();
+let serverPruned = new Set();
 let state = load();
 let pair = null;
 let lastPairKey = "";
@@ -20,7 +22,12 @@ function load() {
     const s = JSON.parse(localStorage.getItem(STORE_KEY));
     if (s && s.r) return s;
   } catch {}
-  return { r: {}, votes: 0 }; // r: id -> [rating, wins, losses]
+  return { r: {}, votes: 0, pruned: [] }; // r: id -> [rating, wins, losses]
+}
+// A word is hidden once it's pruned for everyone, or you voted to prune it.
+const isHidden = (id) => serverPruned.has(id) || (state.pruned || []).includes(id);
+function refreshPool() {
+  nouns = allNouns.filter((n) => !isHidden(n.id));
 }
 function save() {
   localStorage.setItem(STORE_KEY, JSON.stringify(state));
@@ -36,7 +43,7 @@ const rand = (n) => Math.floor(Math.random() * n);
 
 function pickPair() {
   const pool = poolSize();
-  const seen = Object.keys(state.r).map(Number).filter((id) => byId.has(id));
+  const seen = Object.keys(state.r).map(Number).filter((id) => byId.has(id) && !isHidden(id));
   const unseen = () => {
     for (let i = 0; i < 50; i++) {
       const n = nouns[rand(pool)];
@@ -82,13 +89,13 @@ function showPair() {
   $("left").textContent = byId.get(pair[0]).w;
   $("right").textContent = byId.get(pair[1]).w;
   $("explain").href = explainUrl(byId.get(pair[0]).w, byId.get(pair[1]).w);
+  $("prune-left").textContent = byId.get(pair[0]).w;
+  $("prune-right").textContent = byId.get(pair[1]).w;
   $("count").textContent = state.votes ? `${state.votes} vote${state.votes === 1 ? "" : "s"}` : "";
 }
 
-function vote(side) {
-  if (!pair) return;
-  const winner = pair[side];
-  const loser = pair[1 - side];
+// Updates your personal ratings and queues the vote for the shared ranking.
+function recordVote(winner, loser) {
   const rw = rating(winner);
   const rl = rating(loser);
   const delta = K * (1 - 1 / (1 + 10 ** ((rl - rw) / 400)));
@@ -99,11 +106,49 @@ function vote(side) {
   state.votes++;
   save();
   send(winner, loser);
-  const btn = $(side === 0 ? "left" : "right");
+}
+
+function flash(id) {
+  const btn = $(id);
   btn.classList.add("picked");
   setTimeout(() => btn.classList.remove("picked"), 150);
+}
+
+function vote(side) {
+  if (!pair) return;
+  recordVote(pair[side], pair[1 - side]);
+  flash(side === 0 ? "left" : "right");
   showPair();
 }
+
+let toastTimer;
+function toast(text) {
+  $("toast").textContent = text;
+  $("toast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => ($("toast").hidden = true), 4000);
+}
+
+async function prune(side) {
+  if (!pair) return;
+  const id = pair[side];
+  const word = byId.get(id).w;
+  state.pruned = [...new Set([...(state.pruned || []), id])];
+  save();
+  refreshPool();
+  showPair();
+  toast(`Thanks. "${word}" got your prune vote and you won't see it again.`);
+  try {
+    const res = await fetch("/api/prune", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    const data = await res.json();
+    if (data.pruned) toast(`"${word}" has now been pruned for everyone.`);
+  } catch {}
+}
+
 
 // Votes are queued so a flaky connection doesn't lose them.
 const QUEUE_KEY = "tbt.queue";
@@ -152,7 +197,7 @@ function row(pos, word, meta) {
 function renderMine() {
   const q = $("mine-search").value.trim().toLowerCase();
   const items = Object.entries(state.r)
-    .filter(([id]) => byId.has(Number(id)))
+    .filter(([id]) => byId.has(Number(id)) && !isHidden(Number(id)))
     .sort((a, b) => b[1][0] - a[1][0]);
   const list = $("mine-list");
   list.replaceChildren();
@@ -171,6 +216,8 @@ async function loadAll() {
   try {
     const res = await fetch("/api/rankings");
     all = await res.json();
+    serverPruned = new Set(all.pruned || []);
+    refreshPool();
     const when = new Date(all.updated).toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit" });
     $("all-sub").textContent =
       `The overall order from ${all.votes.toLocaleString("en-AU")} anonymous votes. Updated ${when}, refreshes every few minutes.`;
@@ -205,6 +252,7 @@ function setTab(name) {
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.id === name));
   if (name === "mine") renderMine();
   if (name === "all") loadAll();
+  if (name === "daily") loadDaily();
   history.replaceState(null, "", name === "vote" ? location.pathname : `#${name}`);
 }
 
@@ -214,15 +262,34 @@ async function init() {
   // matchups are fun; abstract nouns join as the pool widens.
   const TANGIBLE = new Set(["artifact", "food", "animal", "plant", "object", "body", "substance",
     "location", "australiana", "event", "phenomenon"]);
-  nouns = [...list.filter((n) => TANGIBLE.has(n.c)), ...list.filter((n) => !TANGIBLE.has(n.c))];
-  byId = new Map(nouns.map((n) => [n.id, n]));
+  allNouns = [...list.filter((n) => TANGIBLE.has(n.c)), ...list.filter((n) => !TANGIBLE.has(n.c))];
+  byId = new Map(allNouns.map((n) => [n.id, n]));
+  refreshPool();
 
   document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
   $("left").addEventListener("click", () => vote(0));
   $("right").addEventListener("click", () => vote(1));
   $("skip").addEventListener("click", showPair);
+  $("prune-left").addEventListener("click", () => prune(0));
+  $("prune-right").addEventListener("click", () => prune(1));
+  $("d-left").addEventListener("click", () => dailyChoose(0));
+  $("d-right").addEventListener("click", () => dailyChoose(1));
+  $("share-copy").addEventListener("click", copyShare);
+  $("daily-redo").addEventListener("click", () => {
+    daily = newDaily(daily.day, daily.ids);
+    saveDaily();
+    renderDaily();
+  });
+  $("day-prev").addEventListener("click", () => showDay(shiftDay(viewDay, -1)));
+  $("day-next").addEventListener("click", () => showDay(shiftDay(viewDay, 1)));
   document.addEventListener("keydown", (e) => {
-    if (!$("vote").classList.contains("active") || e.target.tagName === "INPUT") return;
+    if (["INPUT", "TEXTAREA"].includes(e.target.tagName)) return;
+    if ($("daily").classList.contains("active") && !$("daily-play").hidden) {
+      if (e.key === "ArrowLeft") dailyChoose(0);
+      else if (e.key === "ArrowRight") dailyChoose(1);
+      return;
+    }
+    if (!$("vote").classList.contains("active")) return;
     if (e.key === "ArrowLeft") vote(0);
     else if (e.key === "ArrowRight") vote(1);
     else if (e.key === " ") { e.preventDefault(); showPair(); }
@@ -250,7 +317,199 @@ async function init() {
 
   showPair();
   flush();
+  // Learn which words are pruned for everyone (cached on the server).
+  fetch("/api/rankings").then((r) => r.json()).then((d) => {
+    serverPruned = new Set(d.pruned || []);
+    refreshPool();
+  }).catch(() => {});
   const tab = location.hash.slice(1);
-  if (tab === "mine" || tab === "all") setTab(tab);
+  if (["mine", "all", "daily"].includes(tab)) setTab(tab);
+}
+
+// ---------- daily mode ----------
+// Ten words a day (Sydney date). You rank them by binary insertion: each new
+// word is compared against the middle of your sorted list until its place is
+// certain, so you always end with a strict order in about 20-25 picks.
+const DAILY_KEY = "tbt.daily";
+let daily = null; // {day, ids, sorted, pending, lo, hi, side, steps, submitted}
+let today = null;
+let firstDay = null;
+let viewDay = null;
+let dayCache = {};
+
+function newDaily(day, ids) {
+  const shuffled = [...ids].sort(() => Math.random() - 0.5);
+  return { day, ids, sorted: [shuffled[0]], pending: shuffled.slice(1), lo: 0, hi: 1, side: 0, steps: 0, submitted: false };
+}
+function saveDaily() {
+  localStorage.setItem(DAILY_KEY, JSON.stringify(daily));
+}
+function prettyDay(day) {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-AU", {
+    weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+  });
+}
+function shiftDay(day, delta) {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+}
+
+async function fetchDay(day) {
+  const res = await fetch("/api/daily" + (day ? `?day=${day}` : ""));
+  return res.json();
+}
+
+async function loadDaily() {
+  $("daily-msg").hidden = true;
+  let info;
+  try {
+    info = await fetchDay();
+  } catch {
+    $("daily-play").hidden = true;
+    $("daily-msg").textContent = "Couldn't load today's words. Try again shortly.";
+    $("daily-msg").hidden = false;
+    return;
+  }
+  today = info.today;
+  firstDay = info.first;
+  dayCache[today] = info;
+  try { daily = JSON.parse(localStorage.getItem(DAILY_KEY)); } catch { daily = null; }
+  if (!daily || daily.day !== today) {
+    daily = newDaily(today, info.words);
+    saveDaily();
+  }
+  renderDaily();
+  showDay(viewDay || today);
+}
+
+const isDone = () => daily && daily.pending.length === 0;
+
+function remainingEstimate() {
+  let n = daily.sorted.length;
+  let left = Math.max(1, Math.ceil(Math.log2(daily.hi - daily.lo + 1)));
+  for (let i = 1; i < daily.pending.length; i++) left += Math.ceil(Math.log2(n + i + 1));
+  return left;
+}
+
+function renderDaily() {
+  $("daily-title").textContent = `Today's ten`;
+  if (isDone()) {
+    $("daily-play").hidden = true;
+    $("daily-done").hidden = false;
+    $("daily-done-title").textContent = prettyDay(daily.day);
+    $("share-text").value = shareText();
+    $("share-copy").textContent = "Copy to share";
+    if (!daily.submitted) submitDaily();
+    return;
+  }
+  $("daily-play").hidden = false;
+  $("daily-done").hidden = true;
+  const x = daily.pending[0];
+  const y = daily.sorted[Math.floor((daily.lo + daily.hi) / 2)];
+  const pairNow = daily.side ? [y, x] : [x, y];
+  $("d-left").textContent = byId.get(pairNow[0])?.w ?? "?";
+  $("d-right").textContent = byId.get(pairNow[1])?.w ?? "?";
+  $("d-explain").href = explainUrl(byId.get(pairNow[0])?.w, byId.get(pairNow[1])?.w);
+  $("d-progress").textContent = `${daily.steps} done, about ${remainingEstimate()} to go`;
+}
+
+function dailyChoose(side) {
+  if (!daily || isDone()) return;
+  const x = daily.pending[0];
+  const mid = Math.floor((daily.lo + daily.hi) / 2);
+  const y = daily.sorted[mid];
+  const pairNow = daily.side ? [y, x] : [x, y];
+  const winner = pairNow[side];
+  recordVote(winner, winner === x ? y : x);
+  flash(side === 0 ? "d-left" : "d-right");
+  if (winner === x) daily.hi = mid; // x goes above y
+  else daily.lo = mid + 1;
+  if (daily.lo >= daily.hi) {
+    daily.sorted.splice(daily.lo, 0, x);
+    daily.pending.shift();
+    daily.lo = 0;
+    daily.hi = daily.sorted.length;
+  }
+  daily.side = Math.random() < 0.5 ? 0 : 1;
+  daily.steps++;
+  saveDaily();
+  renderDaily();
+}
+
+function shareText() {
+  const lines = daily.sorted.map((id, i) => `${i + 1}. ${byId.get(id)?.w}`);
+  return `The Best Things · Daily ${prettyDay(daily.day)}\n${lines.join("\n")}\n${location.origin}/#daily`;
+}
+
+async function copyShare() {
+  const text = $("share-text").value;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    $("share-text").select();
+    document.execCommand("copy");
+  }
+  $("share-copy").textContent = "Copied!";
+}
+
+async function submitDaily() {
+  try {
+    const res = await fetch("/api/daily", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ day: daily.day, order: daily.sorted }),
+    });
+    if (res.ok || res.status === 400) {
+      daily.submitted = true;
+      saveDaily();
+      delete dayCache[daily.day];
+      if (viewDay === daily.day) showDay(daily.day);
+    }
+  } catch {}
+}
+
+async function showDay(day) {
+  viewDay = day;
+  $("day-label").textContent = day === today ? "Today" : prettyDay(day);
+  $("day-prev").disabled = !firstDay || day <= firstDay;
+  $("day-next").disabled = !today || day >= today;
+  const list = $("day-list");
+  list.replaceChildren();
+  if (day === today && !isDone()) {
+    $("day-sub").textContent = "Finish today's ranking to see how everyone else ranked it.";
+    return;
+  }
+  $("day-sub").textContent = "Loading…";
+  let info = dayCache[day];
+  if (!info) {
+    try {
+      info = await fetchDay(day);
+      dayCache[day] = info;
+    } catch {
+      $("day-sub").textContent = "Couldn't load that day.";
+      return;
+    }
+  }
+  if (viewDay !== day) return;
+  if (!info.words) {
+    $("day-sub").textContent = "There was no daily game that day.";
+    return;
+  }
+  const n = info.words.length;
+  const subs = info.submissions || 0;
+  if (!subs) {
+    $("day-sub").textContent = "Nobody has finished this day's ranking yet.";
+    return;
+  }
+  $("day-sub").textContent =
+    `${subs.toLocaleString("en-AU")} ${subs === 1 ? "person" : "people"} ranked these ten. Ordered by average position (1 = best).`;
+  const points = new Map(info.ranking);
+  [...info.words]
+    .sort((a, b) => (points.get(b) || 0) - (points.get(a) || 0))
+    .forEach((id, i) => {
+      const avg = n + 1 - (points.get(id) || 0) / subs;
+      list.append(row(i + 1, byId.get(id)?.w ?? "?", `avg ${avg.toFixed(1)}`));
+    });
 }
 init();

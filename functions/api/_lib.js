@@ -1,7 +1,30 @@
 import nouns from "../../public/nouns.json";
 
 export const VALID_IDS = new Set(nouns.map((n) => n.id));
+export const NOUNS = nouns;
 export const K = 24; // Elo K-factor for the shared ranking
+
+// A word is pruned once it has at least PRUNE_MIN prune votes and at least
+// one prune vote for every PRUNE_RATIO times it has been voted on.
+export const PRUNE_MIN = 5;
+export const PRUNE_RATIO = 3;
+
+// Reject anything that isn't a small JSON body. Requiring application/json
+// forces a CORS preflight, which fails, so other sites can't vote for visitors.
+export function badRequest(request) {
+  if (!(request.headers.get("content-type") || "").toLowerCase().startsWith("application/json")) {
+    return json({ error: "expected application/json" }, { status: 415 });
+  }
+  if (Number(request.headers.get("content-length") || 0) > 1024) {
+    return json({ error: "too big" }, { status: 413 });
+  }
+  return null;
+}
+
+// "Today" for the daily game is the date in Sydney.
+export function sydneyDay(date = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(date);
+}
 
 export function json(data, init = {}) {
   return new Response(JSON.stringify(data), {
@@ -48,6 +71,12 @@ async function bump(env, request, name, seconds) {
 
 // True the first time this IP votes on this pair today; repeats are ignored
 // so nobody can pump one matchup.
+// True the first time this IP does `what` within the window.
+export async function firstTime(env, request, what, seconds) {
+  const { n } = await bump(env, request, what, seconds);
+  return n === 1;
+}
+
 export async function firstPairVoteToday(env, request, lo, hi) {
   const { n } = await bump(env, request, `p|${lo}|${hi}`, 86400);
   return n === 1;

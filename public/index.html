@@ -13,6 +13,7 @@
     <h1>The Best Things</h1>
     <nav>
       <button data-tab="vote" class="active">Vote</button>
+      <button data-tab="daily">Daily</button>
       <button data-tab="mine">My list</button>
       <button data-tab="all">Everyone</button>
     </nav>
@@ -31,7 +32,46 @@
         <a id="explain" class="link" target="_blank" rel="noopener">Please explain</a>
         <span id="count"></span>
       </div>
+      <div class="prune">
+        Rubbish word? Vote to prune:
+        <button id="prune-left" class="link"></button>
+        <button id="prune-right" class="link"></button>
+      </div>
+      <p id="toast" class="toast" hidden></p>
       <p class="hint">Tip: use the ← and → keys. Space skips.</p>
+    </section>
+
+    <section id="daily" class="tab">
+      <div id="daily-play">
+        <p class="prompt"><span id="daily-title">Today's ten</span>: which is better?</p>
+        <div class="pair">
+          <button class="choice" id="d-left"></button>
+          <span class="or">or</span>
+          <button class="choice" id="d-right"></button>
+        </div>
+        <div class="under">
+          <a id="d-explain" class="link" target="_blank" rel="noopener">Please explain</a>
+          <span id="d-progress"></span>
+        </div>
+      </div>
+      <div id="daily-done" hidden>
+        <p class="prompt">Your ranking for <span id="daily-done-title"></span></p>
+        <textarea id="share-text" readonly rows="13"></textarea>
+        <div class="actions">
+          <button id="share-copy" class="btn">Copy to share</button>
+          <button id="daily-redo" class="link">Redo today</button>
+        </div>
+      </div>
+      <p id="daily-msg" class="empty" hidden></p>
+
+      <h2>Everyone's daily ranking</h2>
+      <div class="daynav">
+        <button id="day-prev" class="link" aria-label="Previous day">◀ Earlier</button>
+        <span id="day-label"></span>
+        <button id="day-next" class="link" aria-label="Next day">Later ▶</button>
+      </div>
+      <p id="day-sub" class="sub"></p>
+      <ol id="day-list" class="ranking"></ol>
     </section>
 
     <section id="mine" class="tab">

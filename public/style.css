@@ -59,3 +59,14 @@ input[type=search] { width: 100%; padding: .6rem .8rem; border-radius: .6rem; bo
 .actions { display: flex; justify-content: space-between; margin-top: 1.5rem; }
 footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 1.5rem 1rem; }
 footer a { color: var(--accent); }
+
+h2 { font-size: 1.1rem; margin: 2.5rem 0 .5rem; }
+.prune { margin-top: .75rem; color: var(--muted); font-size: .85rem; display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: baseline; }
+.prune .link { color: var(--danger); }
+.toast { text-align: center; color: var(--muted); font-size: .85rem; margin: .75rem 0 0; }
+textarea { width: 100%; font: inherit; font-size: .95rem; padding: .75rem; border-radius: .6rem; border: 1px solid var(--line); background: var(--card); color: var(--fg); resize: vertical; }
+.btn { background: var(--accent); color: #fff; border: 0; border-radius: 999px; padding: .6rem 1.2rem; font: inherit; font-weight: 600; cursor: pointer; }
+.daynav { display: flex; justify-content: space-between; align-items: center; margin-bottom: .5rem; }
+.daynav .link:disabled { color: var(--muted); opacity: .4; cursor: default; text-decoration: none; }
+#day-label { font-weight: 600; }
+@media (max-width: 380px) { nav button { padding: .45rem .65rem; } }

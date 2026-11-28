@@ -1,15 +1,9 @@
-import { json, rateLimit, firstPairVoteToday, VALID_IDS, K } from "./_lib.js";
+import { json, badRequest, rateLimit, firstPairVoteToday, VALID_IDS, K } from "./_lib.js";
 
 // POST /api/vote  {"winner": 12, "loser": 345}
 export async function onRequestPost({ request, env }) {
-  // Only accept real JSON requests. This forces browsers to do a CORS
-  // preflight, which fails, so other websites can't make visitors vote.
-  if (!(request.headers.get("content-type") || "").toLowerCase().startsWith("application/json")) {
-    return json({ error: "expected application/json" }, { status: 415 });
-  }
-  if (Number(request.headers.get("content-length") || 0) > 1024) {
-    return json({ error: "too big" }, { status: 413 });
-  }
+  const bad = badRequest(request);
+  if (bad) return bad;
   let body;
   try {
     body = await request.json();
