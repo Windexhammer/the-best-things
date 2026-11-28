@@ -21,8 +21,20 @@ export const LIMITS = [
   { name: "d", seconds: 86400, max: 3000 },
 ];
 
-async function bump(env, request, name, seconds) {
+// IPv6 users often get a whole /64 and can rotate addresses inside it, so
+// rate limits apply to the /64 prefix rather than the single address.
+export function clientKey(request) {
   const ip = request.headers.get("cf-connecting-ip") || "local";
+  if (!ip.includes(":")) return ip;
+  let parts = ip.split("::");
+  const head = parts[0] ? parts[0].split(":") : [];
+  const tail = parts.length > 1 && parts[1] ? parts[1].split(":") : [];
+  const full = [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill("0"), ...tail];
+  return full.slice(0, 4).map((h) => h.toLowerCase().replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
+
+async function bump(env, request, name, seconds) {
+  const ip = clientKey(request);
   const salt = env.RATE_SALT || "the-best-things";
   const now = Math.floor(Date.now() / 1000);
   const bucket = Math.floor(now / seconds);
