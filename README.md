@@ -22,7 +22,7 @@ Expected running cost: **$0/month**. A vote costs about 5 row writes, so the fre
 
 **Ranking.** Personal and shared rankings both use Elo (K=32 personal, K=24 shared). The database also keeps head-to-head tallies per pair (`pairs` table), so the shared order can be recomputed later with Bradley-Terry if wanted.
 
-**Pair choice.** Words are drawn in proportion to the square root of their Australian web frequency (`FREQ_POWER` in `public/app.js`), so a word 100 times as common is 10 times as likely to come up. Roughly a third of new words come from the top 1,000 and about one in eight from the rarest 10,000, so obscure words still appear. About half the pairs bring in something new; the rest pit things you've already rated against close rivals to sharpen your list.
+**Pair choice.** Words are drawn in proportion to their Australian web frequency to the power 0.8 (`FREQ_POWER` in `public/app.js`), so a word 100 times as common is about 40 times as likely to come up. About 58% of new words come from the top 1,000 and about 3% from the rarest 10,000, so obscure words still appear now and then. About half the pairs bring in something new; the rest pit things you've already rated against close rivals to sharpen your list.
 
 **Abuse limits** (anonymous voting):
 - 40 votes per minute and 3,000 per day per IP.
