@@ -22,7 +22,7 @@ Expected running cost: **$0/month**. A vote costs about 5 row writes, so the fre
 
 **Ranking.** Personal and shared rankings both use Elo (K=32 personal, K=24 shared). The database also keeps head-to-head tallies per pair (`pairs` table), so the shared order can be recomputed later with Bradley-Terry if wanted.
 
-**Pair choice.** You start with the most common tangible nouns (food, animals, objects, places, Australiana) and the pool widens by 15 nouns per vote. About half the pairs bring in something new; the rest pit things you've already rated against close rivals to sharpen your list.
+**Pair choice.** Words are drawn in proportion to their Australian web frequency to the power 0.8 (`FREQ_POWER` in `public/app.js`), so a word 100 times as common is about 40 times as likely to come up. About 58% of new words come from the top 1,000 and about 3% from the rarest 10,000, so obscure words still appear now and then. About half the pairs bring in something new; the rest pit things you've already rated against close rivals to sharpen your list.
 
 **Abuse limits** (anonymous voting):
 - 40 votes per minute and 3,000 per day per IP.
@@ -32,24 +32,26 @@ Expected running cost: **$0/month**. A vote costs about 5 row writes, so the fre
 
 ## The noun list
 
-`public/nouns.json` holds 20,102 nouns, from everyday to very obscure, most common first: `{"id", "w" (word), "c" (category)}`. It's built by `scripts/build_nouns.py`:
+`public/nouns.json` holds 20,102 nouns, from everyday to very obscure, most common first: `{"id", "w" (word), "c" (category), "f" (frequency), "p" (plural shown on screen)}`. It's built by `scripts/build_nouns.py`, then `scripts/annotate_nouns.py` adds `f` and `p`:
 
 1. Count words in Australian web text: the [Leipzig Corpora Collection](https://wortschatz.uni-leipzig.de/en/download/English) `eng-au_web_2020_1M` and `eng-au_web_2002_1M` corpora (1 million sentences each from `.au` websites, about 45 million words; the largest editions offered). Each is scaled to counts per million and the two are averaged. Every word seen at least once is a candidate, which is where the obscure nouns come from. Words seen mostly capitalised (names, brands, places) are dropped.
 2. Keep words that [WordNet 3.0](https://wordnet.princeton.edu/) uses mainly as common nouns, judged by SemCor sense counts. Fold plurals into singulars; drop verb forms ("making"), adjective-dominant words ("current"), function words (spaCy's English stop words) and first names (NLTK names corpus). WordNet licence: Princeton WordNet licence (permissive).
 3. Respell to Australian English (colour, centre, tyre, mum, jewellery, yoghurt...), merging both spellings' counts. The corpus already uses mostly Australian spellings; they're mapped to US forms only to look them up in WordNet.
 4. Add `data/au_nouns.txt`: ~150 hand-picked everyday Australian nouns (ute, servo, arvo, Tim Tam, sausage sizzle, Bunnings...) and move them up the list so they appear early.
 5. Remove slurs listed in `data/blocklist.txt`. Rude and grim words stay in on purpose.
+6. `annotate_nouns.py` counts each noun's singular and plural uses per million words in the same corpora (`f`, which weights pair choice), and picks the plural to display (`p`: "bridges", "children"). A plural is shown only when the corpus uses it for at least 8% of the word's noun uses, so mass nouns ("information", "rice") stay singular; very rare words are pluralised only if they're things (animals, objects, people...). Plurals after "he", "she", "it", "who" and the like are treated as verbs ("she loves") and not counted. Hand overrides go in `data/plurals.txt`. `p` is display only: votes and rankings are keyed by `id`, so changing it never resets anything.
 
 **Credit.** Word frequencies come from the Leipzig Corpora Collection, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): D. Goldhahn, T. Eckart & U. Quasthoff (2012), *Building Large Monolingual Dictionaries at the Leipzig Corpora Collection: From 100 to 200 Languages*, Proceedings of LREC 2012. Corpora: English, Australia, web text, 2020 and 2002 editions. Only derived word counts are used; no corpus text is redistributed.
 
 Rebuild (appends new words; existing ids never change once votes exist):
 
 ```sh
-pip install nltk spacy
+pip install nltk spacy inflect
 python3 -c "import nltk; nltk.download('wordnet'); nltk.download('names')"
 # First run downloads the two Leipzig archives (~450 MB) to ~/.cache/leipzig
 python3 scripts/build_nouns.py            # append-only
 python3 scripts/build_nouns.py --rebuild  # renumber from scratch: only before launch!
+python3 scripts/annotate_nouns.py         # then add frequencies and plurals
 ```
 
 To hide a word after launch, add it to `data/blocklist.txt` and rerun; its id stays reserved.

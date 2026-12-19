@@ -9,8 +9,9 @@ const PAGE = 100;
 
 const $ = (id) => document.getElementById(id);
 
-let allNouns = []; // [{id, w, c}], tangible things first, then by frequency
+let allNouns = []; // [{id, w, c, f, p}], most common first
 let nouns = []; // allNouns minus pruned words
+let cumWeight = []; // running total of pick weights over nouns
 let byId = new Map();
 let serverPruned = new Set();
 let state = load();
@@ -28,25 +29,42 @@ function load() {
 const isHidden = (id) => serverPruned.has(id) || (state.pruned || []).includes(id);
 function refreshPool() {
   nouns = allNouns.filter((n) => !isHidden(n.id));
+  let total = 0;
+  cumWeight = nouns.map((n) => (total += weight(n)));
 }
+// The word to show: plural where it reads naturally ("bridges"). Votes and
+// rankings are keyed by id, so this is display only.
+const label = (n) => (n ? n.p || n.w : "?");
+const labelOf = (id) => label(byId.get(id));
 function save() {
   localStorage.setItem(STORE_KEY, JSON.stringify(state));
 }
 
 // ---------- pair selection ----------
-// Start with the most common nouns and widen the pool as you vote, so the
-// first choices are familiar. Mix new items in with refining close calls.
-function poolSize() {
-  return Math.min(nouns.length, 150 + state.votes * 15);
-}
+// Words are drawn in proportion to their frequency in Australian web text,
+// raised to the power 0.8. Common words come up far more often, but obscure
+// ones still turn up: a word 100 times as common is about 40 times as likely.
+const FREQ_POWER = 0.8;
+const weight = (n) => (n.f || 0.03) ** FREQ_POWER;
 const rand = (n) => Math.floor(Math.random() * n);
+function weightedNoun() {
+  const x = Math.random() * cumWeight[cumWeight.length - 1];
+  let lo = 0;
+  let hi = cumWeight.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (cumWeight[mid] > x) hi = mid;
+    else lo = mid + 1;
+  }
+  return nouns[lo];
+}
+// Mix new words in with refining close calls between words you've rated.
 
 function pickPair() {
-  const pool = poolSize();
   const seen = Object.keys(state.r).map(Number).filter((id) => byId.has(id) && !isHidden(id));
   const unseen = () => {
     for (let i = 0; i < 50; i++) {
-      const n = nouns[rand(pool)];
+      const n = weightedNoun();
       if (!state.r[n.id]) return n.id;
     }
     return nouns[rand(nouns.length)].id;
@@ -55,7 +73,7 @@ function pickPair() {
   for (let tries = 0; tries < 20; tries++) {
     if (seen.length < 8 || Math.random() < 0.45) {
       a = unseen();
-      b = seen.length && Math.random() < 0.6 ? seen[rand(seen.length)] : nouns[rand(pool)].id;
+      b = seen.length && Math.random() < 0.6 ? seen[rand(seen.length)] : weightedNoun().id;
     } else {
       // Pick an item with few games, then an opponent with a close rating.
       const sample = Array.from({ length: 12 }, () => seen[rand(seen.length)]);
@@ -86,11 +104,12 @@ function explainUrl(a, b) {
 
 function showPair() {
   pair = pickPair();
-  $("left").textContent = byId.get(pair[0]).w;
-  $("right").textContent = byId.get(pair[1]).w;
-  $("explain").href = explainUrl(byId.get(pair[0]).w, byId.get(pair[1]).w);
-  $("prune-left").textContent = byId.get(pair[0]).w;
-  $("prune-right").textContent = byId.get(pair[1]).w;
+  const [a, b] = pair.map(labelOf);
+  $("left").textContent = a;
+  $("right").textContent = b;
+  $("explain").href = explainUrl(a, b);
+  $("prune-left").textContent = a;
+  $("prune-right").textContent = b;
   $("count").textContent = state.votes ? `${state.votes} vote${state.votes === 1 ? "" : "s"}` : "";
 }
 
@@ -132,7 +151,7 @@ function toast(text) {
 async function prune(side) {
   if (!pair) return;
   const id = pair[side];
-  const word = byId.get(id).w;
+  const word = labelOf(id);
   state.pruned = [...new Set([...(state.pruned || []), id])];
   save();
   refreshPool();
@@ -202,12 +221,14 @@ function renderMine() {
   const list = $("mine-list");
   list.replaceChildren();
   items.forEach(([id, [r, w, l]], i) => {
-    const word = byId.get(Number(id)).w;
-    if (q && !word.toLowerCase().includes(q)) return;
-    list.append(row(i + 1, word, `${w}–${l}`));
+    const n = byId.get(Number(id));
+    if (q && !matches(n, q)) return;
+    list.append(row(i + 1, label(n), `${w}–${l}`));
   });
   $("mine-empty").hidden = items.length > 0;
 }
+
+const matches = (n, q) => n.w.toLowerCase().includes(q) || (n.p || "").toLowerCase().includes(q);
 
 let all = null;
 let allShown = PAGE;
@@ -236,11 +257,11 @@ function renderAll() {
   let total = 0;
   all.items.forEach(([id, r, w, l], i) => {
     const n = byId.get(id);
-    if (!n || (q && !n.w.toLowerCase().includes(q))) return;
+    if (!n || (q && !matches(n, q))) return;
     total++;
     if (shown >= allShown) return;
     shown++;
-    list.append(row(i + 1, n.w, `${w}–${l}`));
+    list.append(row(i + 1, label(n), `${w}–${l}`));
   });
   $("all-empty").hidden = all.items.length > 0;
   $("all-more").hidden = total <= shown;
@@ -257,12 +278,7 @@ function setTab(name) {
 }
 
 async function init() {
-  const list = await (await fetch("nouns.json")).json();
-  // Tangible things (food, animals, objects, places...) come first so early
-  // matchups are fun; abstract nouns join as the pool widens.
-  const TANGIBLE = new Set(["artifact", "food", "animal", "plant", "object", "body", "substance",
-    "location", "australiana", "event", "phenomenon"]);
-  allNouns = [...list.filter((n) => TANGIBLE.has(n.c)), ...list.filter((n) => !TANGIBLE.has(n.c))];
+  allNouns = await (await fetch("nouns.json")).json();
   byId = new Map(allNouns.map((n) => [n.id, n]));
   refreshPool();
 
@@ -307,7 +323,7 @@ async function init() {
   $("export").addEventListener("click", () => {
     const lines = Object.entries(state.r)
       .sort((a, b) => b[1][0] - a[1][0])
-      .map(([id, [r, w, l]], i) => `${i + 1}\t${byId.get(Number(id))?.w}\t${w}\t${l}\t${r}`);
+      .map(([id, [r, w, l]], i) => `${i + 1}\t${labelOf(Number(id))}\t${w}\t${l}\t${r}`);
     const blob = new Blob(["rank\tthing\twins\tlosses\trating\n" + lines.join("\n")], { type: "text/tab-separated-values" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -408,9 +424,9 @@ function renderDaily() {
   const x = daily.pending[0];
   const y = daily.sorted[Math.floor((daily.lo + daily.hi) / 2)];
   const pairNow = daily.side ? [y, x] : [x, y];
-  $("d-left").textContent = byId.get(pairNow[0])?.w ?? "?";
-  $("d-right").textContent = byId.get(pairNow[1])?.w ?? "?";
-  $("d-explain").href = explainUrl(byId.get(pairNow[0])?.w, byId.get(pairNow[1])?.w);
+  $("d-left").textContent = labelOf(pairNow[0]);
+  $("d-right").textContent = labelOf(pairNow[1]);
+  $("d-explain").href = explainUrl(labelOf(pairNow[0]), labelOf(pairNow[1]));
   $("d-progress").textContent = `${daily.steps} done, about ${remainingEstimate()} to go`;
 }
 
@@ -438,7 +454,7 @@ function dailyChoose(side) {
 }
 
 function shareText() {
-  const lines = daily.sorted.map((id, i) => `${i + 1}. ${byId.get(id)?.w}`);
+  const lines = daily.sorted.map((id, i) => `${i + 1}. ${labelOf(id)}`);
   return `The Best Things · Daily ${prettyDay(daily.day)}\n${lines.join("\n")}\n${location.origin}/#daily`;
 }
 
@@ -509,7 +525,7 @@ async function showDay(day) {
     .sort((a, b) => (points.get(b) || 0) - (points.get(a) || 0))
     .forEach((id, i) => {
       const avg = n + 1 - (points.get(id) || 0) / subs;
-      list.append(row(i + 1, byId.get(id)?.w ?? "?", `avg ${avg.toFixed(1)}`));
+      list.append(row(i + 1, labelOf(id), `avg ${avg.toFixed(1)}`));
     });
 }
 init();

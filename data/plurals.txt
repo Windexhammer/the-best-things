@@ -1,0 +1,19 @@
+# Plural display overrides for scripts/annotate_nouns.py: word<TAB>display.
+# A display of "-" keeps the singular.
+Tim Tam	Tim Tams
+Anzac biscuit	Anzac biscuits
+Hills Hoist	Hills Hoists
+Moreton Bay bug	Moreton Bay bugs
+Chiko Roll	Chiko Rolls
+Golden Gaytime	Golden Gaytimes
+Paddle Pop	Paddle Pops
+Caramello Koala	Caramello Koalas
+bottle-o	bottle-os
+hot chips	-
+fairy bread	-
+hundreds and thousands	-
+footy tipping	-
+chicken salt	-
+Akubra	Akubras
+Freddo	Freddos
+Chiko Roll	Chiko Rolls
