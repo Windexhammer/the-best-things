@@ -41,8 +41,8 @@ function save() {
 }
 
 // ---------- pair selection ----------
-// Words are drawn in proportion to (frequency ^ 0.8) of how often they appear
-// in Australian web text. Common words come up far more often, but obscure
+// Words are drawn in proportion to their frequency in Australian web text,
+// raised to the power 0.8. Common words come up far more often, but obscure
 // ones still turn up: a word 100 times as common is about 40 times as likely.
 const FREQ_POWER = 0.8;
 const weight = (n) => (n.f || 0.03) ** FREQ_POWER;
